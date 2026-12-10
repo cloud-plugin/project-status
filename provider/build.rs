@@ -1,14 +1,27 @@
+use prost::Message as _;
+use std::{env, process::Command};
+
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let proto = "../example/projectstatus/v1/project_status.proto";
-    println!("cargo:rerun-if-changed={proto}");
-    println!("cargo:rerun-if-changed=../contracts/spitzli/cloud/v1/cloud.proto");
-    let mut prost = tonic_prost_build::Config::new();
-    prost.protoc_executable(protoc_bin_vendored::protoc_bin_path()?);
-    prost.extern_path(".spitzli.cloud.v1", "::wire::cloud");
-    tonic_prost_build::configure().compile_with_config(
-        prost,
-        &[proto],
-        &["..", "../contracts"],
-    )?;
+    println!("cargo:rerun-if-changed=../buf.yaml");
+    println!("cargo:rerun-if-changed=../buf.lock");
+    println!("cargo:rerun-if-changed=../example");
+    println!("cargo:rerun-if-env-changed=BUF");
+    let buf = env::var_os("BUF").unwrap_or_else(|| "buf".into());
+    let output = Command::new(buf)
+        .current_dir("..")
+        .args(["build", "--as-file-descriptor-set", "-o", "-"])
+        .output()
+        .map_err(|error| format!("Buf CLI required for the provider build: {error}"))?;
+    if !output.status.success() {
+        return Err(format!(
+            "Buf schema build failed: {}",
+            String::from_utf8_lossy(&output.stderr)
+        )
+        .into());
+    }
+    let descriptor = prost_types::FileDescriptorSet::decode(output.stdout.as_slice())?;
+    tonic_prost_build::configure()
+        .extern_path(".spitzli.cloud.v1", "::wire::cloud")
+        .compile_fds(descriptor)?;
     Ok(())
 }
