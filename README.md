@@ -1,27 +1,40 @@
-# Project Status sample provider and manifest for Spitzli Cloud
+# Project Status for Spitzli Cloud
 
-![Plugin icon](assets/icon.svg)
+![Project Status icon](assets/icon.svg)
 
-> Greenfield example with a pinned Protobuf descriptor and project-scoped read. Local Core tests and the example SDK bundle cover the current extension contract. A catalog release is pending.
+Publish an operator-managed status label, such as a maintenance notice, in
+the project tools. Each provider instance serves its configured label after
+Core checks the caller's project permission. The service reports the selected
+label. It performs no workload health monitoring or automated status checks.
 
-This repository contains the standalone provider source for Spitzli Cloud Greenfield. The workspace pins the shared Provider SDK to a Git revision.
+## Install on Greenfield Core
+
+Use the release package for Linux x86_64. Verify the downloaded files with
+`sha256sum -c SHA256SUMS` before deployment. An operator runs the provider on
+the Core host, points an extension installation to the bundled
+[manifest](manifest.yml), [descriptor](descriptor.bin), and loopback endpoint,
+then enables the instance and grants
+`example.projectstatus.v1.status.read` on the intended projects. See the
+[Core extension guide](https://docs.spitzli.cloud/developers/plugins).
+
+Set `PROVIDER_LISTEN` to a loopback address and provide `PROVIDER_TOKEN`
+through the service's secret environment. Configure the matching token file
+in Core. Set `status_label` in the operator settings. The optional
+`PROVIDER_STATUS` environment variable sets the fallback label. The built-in
+fallback is “No status configured”.
+
+## Build from the release source
+
+Install the [Buf CLI](https://buf.build/docs/cli/installation/) and the Rust
+toolchain in `rust-toolchain.toml`, then run:
 
 ```sh
-cargo build --locked --workspace
+cargo build --locked --release --bin m5-project-status-provider
 ```
 
-See the [Spitzli Cloud documentation](https://docs.spitzli.cloud/) for the Core runtime and plugin configuration.
-
-The [manifest](manifest.yml), [pinned descriptor](descriptor.bin), and [Protobuf source](example/projectstatus/v1/project_status.proto) accompany the provider.
-
-
-## Core Protobuf dependency
-
-This plugin pins the public `buf.build/spitzli/cloud` schema with `buf.yaml`
-and `buf.lock`. The plugin descriptor contains only the plugin contract.
-The [Buf CLI](https://buf.build/docs/cli/installation/) resolves the locked
-schemas for Rust code generation and descriptor checks during development.
-
+[Protobuf source](example/projectstatus/v1/project_status.proto) and
+`buf.lock` define the wire contract. Rebuild the descriptor after a contract
+change:
 
 ```sh
 buf build --path example/projectstatus/v1/project_status.proto \
@@ -29,4 +42,6 @@ buf build --path example/projectstatus/v1/project_status.proto \
 sha256sum descriptor.bin
 ```
 
-Record the resulting checksum in `manifest.yml` when the descriptor changes.
+Update the manifest hash to match. The catalog descriptor named
+`tabularium.json` describes release discovery. Core loads `manifest.yml`
+and `descriptor.bin` for installation.

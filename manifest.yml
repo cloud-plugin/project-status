@@ -1,4 +1,5 @@
 namespace: example.projectstatus.v1
+version: 0.1.1
 descriptor_sha256: 1a6e5ca8d70b1591fc79493fa8a9a9bd5ab7301a413f1d3bbd1c7c9d5b7f7b4e
 rpc: /example.projectstatus.v1.ProjectStatus/GetStatus
 permission: example.projectstatus.v1.status.read

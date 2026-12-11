@@ -1,4 +1,4 @@
-use std::{net::SocketAddr, time::Duration};
+use std::net::SocketAddr;
 
 use m5_project_status_provider::contract::{
     GetStatusRequest, GetStatusResponse, ProjectStatusConfiguration,
@@ -11,7 +11,6 @@ use tonic::{Request, Response, Status};
 struct StatusProvider {
     authorization: String,
     status: String,
-    delay: Duration,
 }
 
 #[tonic::async_trait]
@@ -55,7 +54,6 @@ impl ProjectStatus for StatusProvider {
             .and_then(|project| wire::id::parse(&project.value))
             .ok_or_else(|| Status::invalid_argument("invalid project ID"))?;
         tracing::info!(request_id, project, outcome = "ok", "project status read");
-        tokio::time::sleep(self.delay).await;
         Ok(Response::new(GetStatusResponse {
             status: settings
                 .map(|settings| settings.status_label)
@@ -74,20 +72,21 @@ async fn main() -> anyhow::Result<()> {
     let address: SocketAddr = std::env::var("PROVIDER_LISTEN")?.parse()?;
     anyhow::ensure!(
         address.ip().is_loopback(),
-        "bind the project status fixture to a loopback IP"
+        "bind Project Status to a loopback IP"
     );
     let token = std::env::var("PROVIDER_TOKEN")?;
     anyhow::ensure!(
         (32..=512).contains(&token.len()) && token.bytes().all(|byte| byte.is_ascii_graphic()),
         "invalid extension provider token"
     );
-    let delay = std::env::var("PROVIDER_DELAY_MS")
-        .unwrap_or_else(|_| "0".into())
-        .parse()?;
+    let status = std::env::var("PROVIDER_STATUS").unwrap_or_else(|_| "No status configured".into());
+    anyhow::ensure!(
+        !status.trim().is_empty(),
+        "invalid default project status label"
+    );
     let provider = StatusProvider {
         authorization: format!("Bearer {token}"),
-        status: std::env::var("PROVIDER_STATUS").unwrap_or_else(|_| "ready".into()),
-        delay: Duration::from_millis(delay),
+        status,
     };
     tonic::transport::Server::builder()
         .add_service(ProjectStatusServer::new(provider).max_decoding_message_size(16_384))
