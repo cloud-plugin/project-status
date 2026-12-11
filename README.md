@@ -1,5 +1,9 @@
 # Project Status sample provider and manifest for Spitzli Cloud
 
+![Plugin icon](assets/icon.svg)
+
+> Greenfield example with a pinned Protobuf descriptor and project-scoped read. Local Core tests and the example SDK bundle cover the current extension contract. A catalog release is pending.
+
 This repository contains the standalone provider source for Spitzli Cloud Greenfield. The workspace pins the shared Provider SDK to a Git revision.
 
 ```sh
